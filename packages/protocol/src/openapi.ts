@@ -728,6 +728,48 @@ export const openApiDocument = {
           "^suite_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
         type: "string",
       },
+      VerificationReceipt: {
+        additionalProperties: false,
+        properties: {
+          activationVersion: {
+            oneOf: [{ type: "integer", minimum: 1 }, { type: "null" }],
+          },
+          errorCount: { minimum: 0, type: "integer" },
+          keyId: { oneOf: [{ minLength: 1, type: "string" }, { type: "null" }] },
+          receiptId: { minLength: 1, type: "string" },
+          reportDigest: { pattern: "^[0-9a-f]{64}$", type: "string" },
+          schemaValid: { type: "boolean" },
+          signatureValid: { type: "boolean" },
+          verificationStatus: { enum: ["valid", "invalid"], type: "string" },
+          verifiedAt: { $ref: "#/components/schemas/UtcTimestamp" },
+          warningCount: { minimum: 0, type: "integer" },
+        },
+        required: [
+          "receiptId",
+          "reportDigest",
+          "verificationStatus",
+          "signatureValid",
+          "schemaValid",
+          "verifiedAt",
+          "errorCount",
+          "warningCount",
+        ],
+        type: "object",
+      },
+      SignedVerificationReceipt: {
+        additionalProperties: false,
+        properties: {
+          activationVersion: {
+            oneOf: [{ type: "integer", minimum: 1 }, { type: "null" }],
+          },
+          algorithm: { const: "ed25519", type: "string" },
+          keyId: { oneOf: [{ minLength: 1, type: "string" }, { type: "null" }] },
+          payload: { type: "string" },
+          signature: { type: "string" },
+        },
+        required: ["algorithm", "payload", "signature"],
+        type: "object",
+      },
       UtcTimestamp: {
         format: "date-time",
         pattern:
@@ -920,6 +962,73 @@ export const openApiDocument = {
         security: [],
         summary: "Read a reference run",
         tags: ["Reference runs"],
+      },
+    },
+    "/v1/reports/verify-receipt": {
+      post: {
+        operationId: "verifySignedReceipt",
+        parameters: protectedOperationParameters,
+        requestBody: {
+          content: {
+            "application/json": {
+              schema: {
+                additionalProperties: false,
+                properties: {
+                  signed: { $ref: "#/components/schemas/SignedVerificationReceipt" },
+                },
+                required: ["signed"],
+                type: "object",
+              },
+            },
+          },
+          required: true,
+        },
+        responses: {
+          "200": jsonResponse("Verification receipt validated.", {
+            additionalProperties: false,
+            properties: {
+              findings: {
+                items: {
+                  additionalProperties: false,
+                  properties: {
+                    code: {
+                      enum: [
+                        "VALID",
+                        "INVALID_ALGORITHM",
+                        "BUNDLE_TOO_LARGE",
+                        "INVALID_PAYLOAD_JSON",
+                        "INVALID_SIGNATURE",
+                        "DIGEST_MISMATCH",
+                        "KEY_NOT_FOUND",
+                        "KEY_UNRESOLVED",
+                      ],
+                      type: "string",
+                    },
+                    message: { minLength: 1, type: "string" },
+                    severity: { enum: ["info", "warning", "error"], type: "string" },
+                  },
+                  required: ["code", "message", "severity"],
+                  type: "object",
+                },
+                type: "array",
+              },
+              receipt: {
+                oneOf: [
+                  { $ref: "#/components/schemas/VerificationReceipt" },
+                  { type: "null" },
+                ],
+              },
+              valid: { type: "boolean" },
+            },
+            required: ["valid", "findings"],
+            type: "object",
+          }),
+          "400": { $ref: "#/components/responses/Problem" },
+          "401": { $ref: "#/components/responses/Problem" },
+          "403": { $ref: "#/components/responses/Problem" },
+        },
+        summary: "Verify a signed report verification receipt",
+        tags: ["Reports"],
       },
     },
     "/v1/context": {
