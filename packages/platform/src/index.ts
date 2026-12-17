@@ -7,6 +7,7 @@ export * from "./auth/api-keys.js";
 export * from "./audit/service.js";
 export * from "./api/organizations.js";
 export * from "./api/projects.js";
+export * from "./api/reports.js";
 export * from "./api/targets.js";
 export * from "./api/ownership.js";
 export * from "./api/secrets.js";

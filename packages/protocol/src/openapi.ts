@@ -646,6 +646,36 @@ export const openApiDocument = {
           "^report_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
         type: "string",
       },
+      Report: {
+        additionalProperties: false,
+        properties: {
+          createdAt: { $ref: "#/components/schemas/UtcTimestamp" },
+          evidenceManifestHash: {
+            pattern: "^[0-9a-f]{64}$",
+            type: "string",
+          },
+          id: { $ref: "#/components/schemas/ReportId" },
+          organizationId: { $ref: "#/components/schemas/OrganizationId" },
+          reportHash: {
+            pattern: "^[0-9a-f]{64}$",
+            type: "string",
+          },
+          runId: { $ref: "#/components/schemas/RunId" },
+          schemaVersion: { minLength: 1, type: "string" },
+          status: { enum: ["draft", "finalized", "signed"], type: "string" },
+        },
+        required: [
+          "createdAt",
+          "evidenceManifestHash",
+          "id",
+          "organizationId",
+          "reportHash",
+          "runId",
+          "schemaVersion",
+          "status",
+        ],
+        type: "object",
+      },
       RunId: {
         pattern:
           "^run_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -1751,6 +1781,60 @@ export const openApiDocument = {
         tags: ["Targets"],
       },
     },
+    "/v1/reports": {
+      get: {
+        operationId: "listReports",
+        parameters: [
+          ...protectedOperationParameters,
+          { $ref: "#/components/parameters/Cursor" },
+        ],
+        responses: {
+          "200": jsonResponse("A page of reports.", {
+            additionalProperties: false,
+            properties: {
+              items: {
+                items: { $ref: "#/components/schemas/Report" },
+                type: "array",
+              },
+              nextCursor: {
+                oneOf: [
+                  { $ref: "#/components/schemas/OpaqueCursor" },
+                  { type: "null" },
+                ],
+              },
+            },
+            required: ["items", "nextCursor"],
+            type: "object",
+          }),
+          "401": { $ref: "#/components/responses/Problem" },
+        },
+        summary: "List reports",
+        tags: ["Reports"],
+      },
+    },
+    "/v1/reports/{reportId}": {
+      get: {
+        operationId: "getReport",
+        parameters: [
+          ...protectedOperationParameters,
+          {
+            in: "path",
+            name: "reportId",
+            required: true,
+            schema: { $ref: "#/components/schemas/ReportId" },
+          },
+        ],
+        responses: {
+          "200": jsonResponse("Report details.", {
+            $ref: "#/components/schemas/Report",
+          }),
+          "401": { $ref: "#/components/responses/Problem" },
+          "404": { $ref: "#/components/responses/Problem" },
+        },
+        summary: "Get a report",
+        tags: ["Reports"],
+      },
+    },
   },
   security: [{ bearerAuth: [] }],
   servers: [{ url: "https://api.rampspec.dev" }],
@@ -1771,6 +1855,10 @@ export const openApiDocument = {
       description:
         "Verified endpoints, Stellar networks, assets, and corridors.",
       name: "Targets",
+    },
+    {
+      description: "Conformance run reports and evidence.",
+      name: "Reports",
     },
     {
       description: "A constrained, durable SEP-1 reviewer workflow.",
